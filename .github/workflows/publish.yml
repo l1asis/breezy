@@ -188,16 +188,18 @@ jobs:
           name: breezy-visual-studio
           path: dist/breezy-vs-*.vsix
 
-      - name: Publish to Visual Studio Marketplace (OIDC)
+      - name: Publish to Visual Studio Marketplace
         if: ${{ needs.prepare.outputs.dry_run != 'true' && needs.prepare.outputs.publish_visual_studio == 'true' }}
         shell: pwsh
         env:
           BREEZY_VERSION: ${{ needs.prepare.outputs.version }}
+          VS_MARKETPLACE_TOKEN: ${{ secrets.VS_MARKETPLACE_TOKEN }}
         run: |
+          $ErrorActionPreference = 'Stop'
           $vsixPath = (Resolve-Path "dist\breezy-vs-$($env:BREEZY_VERSION).vsix").Path
           $manifestPath = (Resolve-Path "visual-studio\publishManifest.json").Path
 
-          # Locate VsixPublisher.exe from the restored Microsoft.VSSDK.BuildTools 18.x NuGet package (supports -oidc)
+          # Locate VsixPublisher.exe from the restored Microsoft.VSSDK.BuildTools 18.x NuGet package
           $pkgDir = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.vssdk.buildtools" -Directory -ErrorAction SilentlyContinue |
             Sort-Object { [version]($_.Name -replace '-.*$', '') } -Descending |
             Select-Object -First 1
@@ -217,11 +219,64 @@ jobs:
             throw "VsixPublisher.exe could not be located in Microsoft.VSSDK.BuildTools."
           }
 
+          if (-not [string]::IsNullOrWhiteSpace($env:VS_MARKETPLACE_TOKEN)) {
+            Write-Host "VS_MARKETPLACE_TOKEN secret detected; publishing with PAT."
+            $sessionToken = $env:VS_MARKETPLACE_TOKEN
+          } else {
+            # Workaround for VsixPub0047 in Microsoft.VSSDK.BuildTools <= 18.12.1606 (microsoft/vsmarketplace#2310):
+            # VsixPublisher.exe -oidc omits ?api-version=7.2-preview.1 when calling /_apis/gallery/token,
+            # so exchange the GitHub OIDC token directly (same contract as @vscode/vsce) and pass -personalAccessToken.
+            if ([string]::IsNullOrWhiteSpace($env:ACTIONS_ID_TOKEN_REQUEST_URL) -or [string]::IsNullOrWhiteSpace($env:ACTIONS_ID_TOKEN_REQUEST_TOKEN)) {
+              throw "GitHub Actions OIDC environment variables are missing. Ensure 'id-token: write' permission is set."
+            }
+
+            $sep = if ($env:ACTIONS_ID_TOKEN_REQUEST_URL.Contains('?')) { '&' } else { '?' }
+            $oidcRequestUrl = "$($env:ACTIONS_ID_TOKEN_REQUEST_URL)${sep}audience=marketplace.visualstudio.com"
+
+            $oidcResponse = Invoke-RestMethod -Method Get -Uri $oidcRequestUrl -Headers @{
+              Accept        = 'application/json'
+              Authorization = "Bearer $env:ACTIONS_ID_TOKEN_REQUEST_TOKEN"
+            }
+            $oidcToken = $oidcResponse.value
+            if ([string]::IsNullOrWhiteSpace($oidcToken)) {
+              throw "GitHub Actions OIDC token request returned an empty token."
+            }
+            Write-Host "::add-mask::$oidcToken"
+
+            $pubManifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+            $exchangeBody = @{ publisherName = $pubManifest.publisher } | ConvertTo-Json -Compress
+
+            try {
+              $exchangeResponse = Invoke-RestMethod `
+                -Method Post `
+                -Uri 'https://marketplace.visualstudio.com/_apis/gallery/token?api-version=7.2-preview.1' `
+                -Headers @{
+                  Accept        = 'application/json'
+                  Authorization = "FederatedToken $oidcToken"
+                  'User-Agent'  = 'vsce'
+                } `
+                -ContentType 'application/json' `
+                -Body $exchangeBody
+            } catch {
+              if ($_.ErrorDetails.Message) {
+                Write-Host "::error::Marketplace OIDC token exchange failed: $($_.ErrorDetails.Message)"
+              }
+              throw
+            }
+
+            $sessionToken = $exchangeResponse.credential
+            if ([string]::IsNullOrWhiteSpace($sessionToken)) {
+              throw "Marketplace OIDC token exchange returned an empty credential."
+            }
+            Write-Host "::add-mask::$sessionToken"
+            Write-Host "Exchanged GitHub OIDC token for short-lived Marketplace session credential."
+          }
+
           Write-Host "Using VsixPublisher: $publisher"
           & $publisher publish `
             -payload "$vsixPath" `
             -publishManifest "$manifestPath" `
-            -oidc
+            -personalAccessToken "$sessionToken"
 
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
@@ -230,7 +285,7 @@ jobs:
   attach-release-assets:
     name: Attach Built Packages to GitHub Release
     needs: [prepare, vscode-and-openvsx, visual-studio]
-    if: ${{ always() && !cancelled() && github.event_name == 'release' && needs.prepare.result == 'success' }}
+    if: ${{ always() && !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.dry_run != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -245,7 +300,9 @@ jobs:
       - name: Upload artifacts to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           shopt -s nullglob
           FILES=(release-assets/*.vsix)
@@ -253,4 +310,17 @@ jobs:
             echo "No built packages found to attach."
             exit 0
           fi
-          gh release upload "$RELEASE_TAG" "${FILES[@]}" --clobber
+
+          TARGET_TAG="$RELEASE_TAG"
+          if [ -z "$TARGET_TAG" ]; then
+            if gh release view "v${VERSION}" --repo "$GH_REPO" >/dev/null 2>&1; then
+              TARGET_TAG="v${VERSION}"
+            elif gh release view "${VERSION}" --repo "$GH_REPO" >/dev/null 2>&1; then
+              TARGET_TAG="${VERSION}"
+            else
+              echo "No existing GitHub Release found for v${VERSION}; skipping release asset upload."
+              exit 0
+            fi
+          fi
+
+          gh release upload "$TARGET_TAG" "${FILES[@]}" --repo "$GH_REPO" --clobber
