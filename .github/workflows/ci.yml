@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vscode:
+    name: Build VS Code / Open VSX VSIX
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Validate JSON files
+        run: |
+          node -e "
+            const fs = require('node:fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            const theme = JSON.parse(fs.readFileSync('themes/breezy.json', 'utf8'));
+            const vsPub = JSON.parse(fs.readFileSync('visual-studio/publishManifest.json', 'utf8'));
+            if (pkg.name !== 'breezy') throw new Error('Expected package.json name to be breezy');
+            if (!fs.existsSync(pkg.icon)) throw new Error('Extension icon missing: ' + pkg.icon);
+            if (!theme.colors || !Array.isArray(theme.tokenColors)) throw new Error('Invalid theme JSON');
+            if (!vsPub.identity?.internalName) throw new Error('Invalid Visual Studio publishManifest.json');
+            console.log('Validated package.json, themes/breezy.json, and visual-studio/publishManifest.json');
+          "
+
+      - name: Build VS Code / Open VSX VSIX
+        run: npm run build:vscode
+
+      - name: Upload VS Code VSIX artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: breezy-vscode
+          path: dist/breezy-vscode-*.vsix
+
+  visual-studio:
+    name: Build Visual Studio VSIX
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build Visual Studio VSIX
+        run: npm run build:vs
+
+      - name: Verify Visual Studio VSIX contents
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $vsix = Get-Item dist\breezy-vs-*.vsix | Select-Object -First 1
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($vsix.FullName)
+          try {
+            $entries = $zip.Entries | Select-Object -ExpandProperty FullName
+            $entries | ForEach-Object { Write-Host $_ }
+            foreach ($req in @('extension.vsixmanifest', 'Breezy.pkgdef', 'breezy.png', 'LICENSE', 'manifest.json', 'catalog.json')) {
+              if ($entries -notcontains $req) {
+                throw "Missing required VSIX entry: $req"
+              }
+            }
+          } finally {
+            $zip.Dispose()
+          }
+
+      - name: Upload Visual Studio artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: breezy-visual-studio
+          path: dist/breezy-vs-*.vsix

@@ -1,0 +1,233 @@
+name: Publish
+
+on:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version override (e.g. 1.0.0). Leave empty to use package.json version.'
+        required: false
+        type: string
+      dry_run:
+        description: 'Build artifacts only without publishing to marketplaces'
+        required: false
+        default: false
+        type: boolean
+      publish_vscode:
+        description: 'Publish to VS Code Marketplace'
+        required: false
+        default: true
+        type: boolean
+      publish_openvsx:
+        description: 'Publish to Open VSX Registry'
+        required: false
+        default: true
+        type: boolean
+      publish_visual_studio:
+        description: 'Publish to Visual Studio Marketplace'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Resolve Release Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      dry_run: ${{ steps.resolve.outputs.dry_run }}
+      publish_vscode: ${{ steps.resolve.outputs.publish_vscode }}
+      publish_openvsx: ${{ steps.resolve.outputs.publish_openvsx }}
+      publish_visual_studio: ${{ steps.resolve.outputs.publish_visual_studio }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Resolve version and targets
+        id: resolve
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_VSCODE: ${{ inputs.publish_vscode }}
+          INPUT_OPENVSX: ${{ inputs.publish_openvsx }}
+          INPUT_VS: ${{ inputs.publish_visual_studio }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            RAW_VERSION="$INPUT_VERSION"
+          elif [ "$EVENT_NAME" = "release" ] && [ -n "$RELEASE_TAG" ]; then
+            RAW_VERSION="$RELEASE_TAG"
+          else
+            RAW_VERSION=$(node -p "require('./package.json').version")
+          fi
+
+          VERSION="${RAW_VERSION#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid semantic version: '$VERSION' (expected X.Y.Z, e.g. 1.0.0)"
+            exit 1
+          fi
+
+          echo "Resolved release version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "dry_run=${INPUT_DRY_RUN:-false}" >> "$GITHUB_OUTPUT"
+            echo "publish_vscode=${INPUT_VSCODE:-true}" >> "$GITHUB_OUTPUT"
+            echo "publish_openvsx=${INPUT_OPENVSX:-true}" >> "$GITHUB_OUTPUT"
+            echo "publish_visual_studio=${INPUT_VS:-true}" >> "$GITHUB_OUTPUT"
+          else
+            echo "dry_run=false" >> "$GITHUB_OUTPUT"
+            echo "publish_vscode=true" >> "$GITHUB_OUTPUT"
+            echo "publish_openvsx=true" >> "$GITHUB_OUTPUT"
+            echo "publish_visual_studio=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  vscode-and-openvsx:
+    name: VS Code & Open VSX
+    needs: prepare
+    if: ${{ needs.prepare.outputs.publish_vscode == 'true' || needs.prepare.outputs.publish_openvsx == 'true' || needs.prepare.outputs.dry_run == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Package VS Code VSIX
+        env:
+          BREEZY_VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/build-vscode.mjs --version "$BREEZY_VERSION"
+
+      - name: Upload VS Code VSIX artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: breezy-vscode
+          path: dist/breezy-vscode-*.vsix
+
+      - name: Publish to VS Code Marketplace (OIDC)
+        if: ${{ needs.prepare.outputs.dry_run != 'true' && needs.prepare.outputs.publish_vscode == 'true' }}
+        env:
+          BREEZY_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          npx --yes @vscode/vsce publish \
+            --packagePath "dist/breezy-vscode-${BREEZY_VERSION}.vsix" \
+            --skip-duplicate \
+            --oidc
+
+      - name: Publish to Open VSX Registry (OIDC)
+        if: ${{ needs.prepare.outputs.dry_run != 'true' && needs.prepare.outputs.publish_openvsx == 'true' }}
+        env:
+          BREEZY_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          npx --yes ovsx publish \
+            "dist/breezy-vscode-${BREEZY_VERSION}.vsix" \
+            --skip-duplicate \
+            --trusted-publishing
+
+  visual-studio:
+    name: Visual Studio Marketplace
+    needs: prepare
+    if: ${{ needs.prepare.outputs.publish_visual_studio == 'true' || needs.prepare.outputs.dry_run == 'true' }}
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Convert theme and package Visual Studio VSIX
+        env:
+          BREEZY_VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/build-vs.mjs --version "$env:BREEZY_VERSION"
+
+      - name: Upload Visual Studio VSIX artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: breezy-visual-studio
+          path: dist/breezy-vs-*.vsix
+
+      - name: Publish to Visual Studio Marketplace (OIDC)
+        if: ${{ needs.prepare.outputs.dry_run != 'true' && needs.prepare.outputs.publish_visual_studio == 'true' }}
+        shell: pwsh
+        env:
+          BREEZY_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          $vsixPath = (Resolve-Path "dist\breezy-vs-$($env:BREEZY_VERSION).vsix").Path
+          $manifestPath = (Resolve-Path "visual-studio\publishManifest.json").Path
+
+          # Locate VsixPublisher.exe from the restored Microsoft.VSSDK.BuildTools 18.x NuGet package (supports -oidc)
+          $publisher = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.vssdk.buildtools" -Directory -ErrorAction SilentlyContinue |
+            Sort-Object { [version]($_.Name -replace '-.*$', '') } -Descending |
+            ForEach-Object { Get-ChildItem -Path $_.FullName -Recurse -Filter "VsixPublisher.exe" -ErrorAction SilentlyContinue } |
+            Select-Object -First 1 -ExpandProperty FullName
+
+          if (-not $publisher) {
+            throw "VsixPublisher.exe could not be located in Microsoft.VSSDK.BuildTools."
+          }
+
+          Write-Host "Using VsixPublisher: $publisher"
+          & $publisher publish `
+            -payload "$vsixPath" `
+            -publishManifest "$manifestPath" `
+            -oidc
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+  attach-release-assets:
+    name: Attach Built Packages to GitHub Release
+    needs: [prepare, vscode-and-openvsx, visual-studio]
+    if: ${{ always() && !cancelled() && github.event_name == 'release' && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download built artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Upload artifacts to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          shopt -s nullglob
+          FILES=(release-assets/*.vsix)
+          if [ ${#FILES[@]} -eq 0 ]; then
+            echo "No built packages found to attach."
+            exit 0
+          fi
+          gh release upload "$RELEASE_TAG" "${FILES[@]}" --clobber
