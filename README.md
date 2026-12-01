@@ -1,104 +1,123 @@
-# Monokai Light
+# Breezy
 
-Modified version of the VS Code Monokai theme.
+A light, airy Monokai-inspired color theme.
 Somehow, the original Monokai theme is too dark for me, so here we are :smiley:
 
-![Preview](https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/welcome-preview.png)
+![Preview](https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/welcome-preview.png)
 
 ## 📸 Language Previews (Click to expand)
 
 <details>
   <summary><b>🐍 Python</b></summary>
   <br>
-  <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/python-demo.png" alt="Python Syntax" width="100%">
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/python-demo.png" alt="Python Syntax" width="100%">
 </details>
 
 <details>
   <summary><b>🟨 JavaScript</b></summary>
   <br>
-  <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/javascript-demo.png" alt="JavaScript Syntax" width="100%">
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/javascript-demo.png" alt="JavaScript Syntax" width="100%">
 </details>
 
 <details>
   <summary><b>🦀 Rust</b></summary>
   <br>
-  <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/rust-demo.png" alt="Rust Syntax" width="100%">
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/rust-demo.png" alt="Rust Syntax" width="100%">
 </details>
 
 <details>
-    <summary><b>📘 C#</b></summary>
-    <br>
-    <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/csharp-demo.png" alt="C# Syntax" width="100%">
+  <summary><b>📘 C#</b></summary>
+  <br>
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/csharp-demo.png" alt="C# Syntax" width="100%">
 </details>
 
 <details>
-    <summary><b>©️ C</b></summary>
-    <br>
-    <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/c-demo.png" alt="C Syntax" width="100%">
+  <summary><b>©️ C</b></summary>
+  <br>
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/c-demo.png" alt="C Syntax" width="100%">
 </details>
 
 <details>
-    <summary><b>🐹 Go</b></summary>
-    <br>
-    <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/go-demo.png" alt="Go Syntax" width="100%">
+  <summary><b>🐹 Go</b></summary>
+  <br>
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/go-demo.png" alt="Go Syntax" width="100%">
 </details>
 
 <details>
-    <summary><b>🐘 PHP</b></summary>
-    <br>
-    <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/php-demo.png" alt="PHP Syntax" width="100%">
+  <summary><b>🐘 PHP</b></summary>
+  <br>
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/php-demo.png" alt="PHP Syntax" width="100%">
 </details>
 
 <details>
-    <summary><b>☕ Java</b></summary>
-    <br>
-    <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/java-demo.png" alt="Java Syntax" width="100%">
+  <summary><b>☕ Java</b></summary>
+  <br>
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/java-demo.png" alt="Java Syntax" width="100%">
 </details>
 
 <details>
-    <summary><b>📜 JSON</b></summary>
-    <br>
-    <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/json-demo.png" alt="JSON Syntax" width="100%">
+  <summary><b>📜 JSON</b></summary>
+  <br>
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/json-demo.png" alt="JSON Syntax" width="100%">
 </details>
 
 <details>
-    <summary><b>📄 HTML</b></summary>
-    <br>
-    <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/html-demo.png" alt="HTML Syntax" width="100%">
+  <summary><b>📄 HTML</b></summary>
+  <br>
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/html-demo.png" alt="HTML Syntax" width="100%">
 </details>
 
 <details>
-    <summary><b>🎨 CSS</b></summary>
-    <br>
-    <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/css-demo.png" alt="CSS Syntax" width="100%">
+  <summary><b>🎨 CSS</b></summary>
+  <br>
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/css-demo.png" alt="CSS Syntax" width="100%">
 </details>
 
 <details>
-    <summary><b>🛠️ YAML</b></summary>
-    <br>
-    <img src="https://github.com/l1asis/monokai-light/raw/refs/heads/main/assets/yaml-demo.png" alt="YAML Syntax" width="100%">
+  <summary><b>🛠️ YAML</b></summary>
+  <br>
+  <img src="https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/yaml-demo.png" alt="YAML Syntax" width="100%">
 </details>
 
-## Use in VS Code (Manual Installation)
+## Installation
+
+### VS Code / Open VSX
+1. Search for **Breezy** (`l1asis.breezy`) in the Extensions view (VS Code Marketplace or Open VSX Registry) and install it.
+2. Open the Command Palette and run `Preferences: Color Theme`.
+3. Select **Breezy**.
+
+<details>
+  <summary>Manual / Local Development in VS Code</summary>
+
+#### Manual Installation
 1. Clone the repository to the extensions directory:
     - **Windows**: `%USERPROFILE%\.vscode\extensions`
     - **macOS/Linux**: `~/.vscode/extensions`
 2. Delete the `extensions.json` file in the same folder if it exists (it will be regenerated by VS Code).
 3. Restart VS Code.
 4. Open the Command Palette and run `Preferences: Color Theme`.
-5. Select `Monokai Light`.
+5. Select **Breezy**.
 
-## Use in VS Code (Local Development)
+#### Local Development
 1. Clone the repository.
 2. Open the extension folder in VS Code.
 3. Press `F5` to launch an Extension Development Host window.
 4. In the new window, open the Command Palette and run `Preferences: Color Theme`.
-5. Select `Monokai Light`.
+5. Select **Breezy**.
+</details>
 
-## Use in Visual Studio
-1. Download the `monokai-light.json` file from the repository.
-2. ***(Optional)*** Rename the file to your preference, but make sure to keep the `.json` extension.
-3. Follow the instructions in the [Theme Converter for Visual Studio](https://github.com/microsoft/theme-converter-for-vs) repository to convert and apply the theme in Visual Studio.
+### Visual Studio
+1. Install **Breezy** from the Visual Studio Marketplace (or download `breezy-vs-*.vsix` from [GitHub Releases](https://github.com/l1asis/breezy/releases) and double-click to install).
+2. Restart Visual Studio and select **Tools → Theme → Breezy**.
+
+## Building Locally
+
+All targets are generated from the single source of truth in [themes/breezy.json](themes/breezy.json):
+
+```bash
+npm run build:vscode     # -> dist/breezy-vscode-<version>.vsix
+npm run build:vs         # -> dist/breezy-vs-<version>.vsix (requires .NET SDK)
+```
 
 ## License
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.

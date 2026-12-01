@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.cache/
+*.vsix
+visual-studio/bin/
+visual-studio/obj/
+visual-studio/Breezy.pkgdef
+visual-studio/breezy.png
+visual-studio/LICENSE

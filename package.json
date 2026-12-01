@@ -1,26 +1,49 @@
 {
-  "name": "monokai-light",
-  "displayName": "Monokai Light Theme",
-  "description": "Lightweight Monokai light theme for VS Code.",
+  "name": "breezy",
+  "displayName": "Breezy",
+  "description": "A light, airy Monokai-inspired color theme.",
   "version": "0.0.1",
   "publisher": "l1asis",
+  "license": "MIT",
+  "icon": "images/breezy.png",
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": [
     "Themes"
   ],
+  "keywords": [
+    "theme",
+    "color-theme",
+    "light",
+    "light-theme",
+    "monokai",
+    "breezy"
+  ],
+  "galleryBanner": {
+    "color": "#FAFAFA",
+    "theme": "light"
+  },
   "contributes": {
     "themes": [
       {
-        "label": "Monokai Light",
+        "label": "Breezy",
         "uiTheme": "vs",
-        "path": "./monokai-light.json"
+        "path": "./themes/breezy.json"
       }
     ]
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/l1asis/monokai-light.git"
+    "url": "https://github.com/l1asis/breezy.git"
+  },
+  "homepage": "https://github.com/l1asis/breezy#readme",
+  "bugs": {
+    "url": "https://github.com/l1asis/breezy/issues"
+  },
+  "scripts": {
+    "build:vscode": "node scripts/build-vscode.mjs",
+    "build:vs": "node scripts/build-vs.mjs",
+    "build": "npm run build:vscode && npm run build:vs"
   }
 }

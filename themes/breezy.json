@@ -1,5 +1,6 @@
 {
     "$schema": "vscode://schemas/color-theme",
+    "name": "Breezy",
     "type": "light",
     "colors": {
         "activityBar.background": "#EBEBE6",

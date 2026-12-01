@@ -1,0 +1,13 @@
+.cache/**
+.git/**
+.github/**
+.vscode/**
+.gitignore
+.vscodeignore
+demo/**
+dist/**
+images/demos/**
+images/breezy.svg
+scripts/**
+visual-studio/**
+*.vsix
