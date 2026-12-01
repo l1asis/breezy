@@ -199,25 +199,42 @@ jobs:
           $vsixPath = (Resolve-Path "dist\breezy-vs-$($env:BREEZY_VERSION).vsix").Path
           $manifestPath = (Resolve-Path "visual-studio\publishManifest.json").Path
 
-          # Locate VsixPublisher.exe from the restored Microsoft.VSSDK.BuildTools 18.x NuGet package
-          $pkgDir = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.vssdk.buildtools" -Directory -ErrorAction SilentlyContinue |
-            Sort-Object { [version]($_.Name -replace '-.*$', '') } -Descending |
-            Select-Object -First 1
-
-          $publisher = $null
-          if ($pkgDir) {
-            $preferred = Join-Path $pkgDir.FullName "tools\VSSDK\bin\VsixPublisher.exe"
-            if (Test-Path $preferred) {
-              $publisher = $preferred
-            } else {
-              $publisher = Get-ChildItem -Path $pkgDir.FullName -Recurse -Filter "VsixPublisher.exe" -ErrorAction SilentlyContinue |
-                Select-Object -First 1 -ExpandProperty FullName
-            }
+          # VsixPublisher.exe ships in the Microsoft.VSSDK.BuildTools version pinned in Breezy.csproj
+          [xml]$csproj = Get-Content "visual-studio\Breezy.csproj" -Raw
+          $vssdkVersion = ($csproj.Project.ItemGroup.PackageReference |
+            Where-Object { $_.Include -eq 'Microsoft.VSSDK.BuildTools' }).Version
+          $binDir = "$env:USERPROFILE\.nuget\packages\microsoft.vssdk.buildtools\$vssdkVersion\tools\VSSDK\bin"
+          $publisher = Join-Path $binDir "VsixPublisher.exe"
+          if (-not (Test-Path $publisher)) {
+            throw "VsixPublisher.exe not found at $publisher"
           }
 
-          if (-not $publisher) {
-            throw "VsixPublisher.exe could not be located in Microsoft.VSSDK.BuildTools."
+          # Workaround for VsixPub0031 in Microsoft.VSSDK.BuildTools 18.12.1606: the package ships
+          # Microsoft.Identity.Client 4.87.0.0 but references 4.85.2.0 without a binding redirect.
+          # Redirect every bundled MSAL assembly to the version actually shipped.
+          $cfgPath = "$publisher.config"
+          [xml]$cfg = Get-Content $cfgPath -Raw
+          $asmNs = 'urn:schemas-microsoft-com:asm.v1'
+          $binding = $cfg.configuration.runtime.ChildNodes |
+            Where-Object { $_.LocalName -eq 'assemblyBinding' } | Select-Object -First 1
+          foreach ($dll in Get-ChildItem (Join-Path $binDir 'lib') -Filter 'Microsoft.Identity.Client*.dll') {
+            $an = [Reflection.AssemblyName]::GetAssemblyName($dll.FullName)
+            if ($cfg.OuterXml -match "name=`"$([regex]::Escape($an.Name))`"") { continue }
+            $token = -join ($an.GetPublicKeyToken() | ForEach-Object { $_.ToString('x2') })
+            $dep = $cfg.CreateElement('dependentAssembly', $asmNs)
+            $id = $cfg.CreateElement('assemblyIdentity', $asmNs)
+            $id.SetAttribute('name', $an.Name)
+            $id.SetAttribute('publicKeyToken', $token)
+            $id.SetAttribute('culture', 'neutral')
+            $redirect = $cfg.CreateElement('bindingRedirect', $asmNs)
+            $redirect.SetAttribute('oldVersion', "0.0.0.0-$($an.Version)")
+            $redirect.SetAttribute('newVersion', "$($an.Version)")
+            [void]$dep.AppendChild($id)
+            [void]$dep.AppendChild($redirect)
+            [void]$binding.AppendChild($dep)
+            Write-Host "Added binding redirect: $($an.Name) -> $($an.Version)"
           }
+          $cfg.Save($cfgPath)
 
           if (-not [string]::IsNullOrWhiteSpace($env:VS_MARKETPLACE_TOKEN)) {
             Write-Host "VS_MARKETPLACE_TOKEN secret detected; publishing with PAT."
