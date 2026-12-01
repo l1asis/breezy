@@ -1,5 +1,9 @@
 # Breezy
 
+[![VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/l1asis.breezy.svg?label=VS%20Code)](https://marketplace.visualstudio.com/items?itemName=l1asis.breezy)
+[![Visual Studio Marketplace](https://vsmarketplacebadges.dev/version-short/l1asis.breezy-vs.svg?label=Visual%20Studio)](https://marketplace.visualstudio.com/items?itemName=l1asis.breezy-vs)
+[![License: MIT](https://img.shields.io/github/license/l1asis/breezy)](LICENSE)
+
 A light, airy Monokai-inspired color theme.
 Somehow, the original Monokai theme is too dark for me, so here we are 😃
 
