@@ -26,19 +26,24 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
-      - name: Validate JSON files
+      - name: Validate manifests and theme JSON
         run: |
-          node -e "
+          node - <<'EOF'
             const fs = require('node:fs');
             const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
             const theme = JSON.parse(fs.readFileSync('themes/breezy.json', 'utf8'));
             const vsPub = JSON.parse(fs.readFileSync('visual-studio/publishManifest.json', 'utf8'));
+            const vsManifest = fs.readFileSync('visual-studio/source.extension.vsixmanifest', 'utf8');
+            const vsVersionMatch = vsManifest.match(/<Identity\b[^>]*\bVersion="([^"]+)"/);
             if (pkg.name !== 'breezy') throw new Error('Expected package.json name to be breezy');
             if (!fs.existsSync(pkg.icon)) throw new Error('Extension icon missing: ' + pkg.icon);
             if (!theme.colors || !Array.isArray(theme.tokenColors)) throw new Error('Invalid theme JSON');
             if (!vsPub.identity?.internalName) throw new Error('Invalid Visual Studio publishManifest.json');
-            console.log('Validated package.json, themes/breezy.json, and visual-studio/publishManifest.json');
-          "
+            if (!vsVersionMatch || vsVersionMatch[1] !== pkg.version) {
+              throw new Error(`Version mismatch: package.json=${pkg.version}, vsixmanifest=${vsVersionMatch?.[1] ?? 'missing'}`);
+            }
+            console.log(`Validated package.json, themes/breezy.json, publishManifest.json, and source.extension.vsixmanifest (v${pkg.version})`);
+          EOF
 
       - name: Build VS Code / Open VSX VSIX
         run: npm run build:vscode

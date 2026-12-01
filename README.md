@@ -1,7 +1,7 @@
 # Breezy
 
 A light, airy Monokai-inspired color theme.
-Somehow, the original Monokai theme is too dark for me, so here we are :smiley:
+Somehow, the original Monokai theme is too dark for me, so here we are 😃
 
 ![Preview](https://raw.githubusercontent.com/l1asis/breezy/main/images/demos/welcome-preview.png)
 
@@ -112,7 +112,7 @@ Somehow, the original Monokai theme is too dark for me, so here we are :smiley:
 
 ## Building Locally
 
-All targets are generated from the single source of truth in [themes/breezy.json](themes/breezy.json):
+All targets are generated from the single source of truth in [themes/breezy.json](https://github.com/l1asis/breezy/blob/main/themes/breezy.json):
 
 ```bash
 npm run build:vscode     # -> dist/breezy-vscode-<version>.vsix
@@ -120,4 +120,4 @@ npm run build:vs         # -> dist/breezy-vs-<version>.vsix (requires .NET SDK)
 ```
 
 ## License
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License. See the [LICENSE](https://github.com/l1asis/breezy/blob/main/LICENSE) file for details.

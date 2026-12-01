@@ -130,15 +130,28 @@ jobs:
             --skip-duplicate \
             --oidc
 
-      - name: Publish to Open VSX Registry (OIDC)
+      - name: Publish to Open VSX Registry
         if: ${{ needs.prepare.outputs.dry_run != 'true' && needs.prepare.outputs.publish_openvsx == 'true' }}
         env:
           BREEZY_VERSION: ${{ needs.prepare.outputs.version }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          OVSX_REG_CODE: ${{ secrets.OVSX_REGISTRATION_CODE }}
         run: |
-          npx --yes ovsx publish \
-            "dist/breezy-vscode-${BREEZY_VERSION}.vsix" \
-            --skip-duplicate \
-            --trusted-publishing
+          if [ -n "$OVSX_PAT" ]; then
+            echo "OVSX_PAT secret detected; publishing with PAT."
+            npx --yes ovsx publish \
+              "dist/breezy-vscode-${BREEZY_VERSION}.vsix" \
+              --skip-duplicate \
+              --pat "$OVSX_PAT"
+          else
+            if [ -n "$OVSX_REG_CODE" ]; then
+              export OVSX_REGISTRATION_CODE="$OVSX_REG_CODE"
+            fi
+            npx --yes ovsx publish \
+              "dist/breezy-vscode-${BREEZY_VERSION}.vsix" \
+              --skip-duplicate \
+              --trusted-publishing
+          fi
 
   visual-studio:
     name: Visual Studio Marketplace
@@ -185,10 +198,20 @@ jobs:
           $manifestPath = (Resolve-Path "visual-studio\publishManifest.json").Path
 
           # Locate VsixPublisher.exe from the restored Microsoft.VSSDK.BuildTools 18.x NuGet package (supports -oidc)
-          $publisher = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.vssdk.buildtools" -Directory -ErrorAction SilentlyContinue |
+          $pkgDir = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.vssdk.buildtools" -Directory -ErrorAction SilentlyContinue |
             Sort-Object { [version]($_.Name -replace '-.*$', '') } -Descending |
-            ForEach-Object { Get-ChildItem -Path $_.FullName -Recurse -Filter "VsixPublisher.exe" -ErrorAction SilentlyContinue } |
-            Select-Object -First 1 -ExpandProperty FullName
+            Select-Object -First 1
+
+          $publisher = $null
+          if ($pkgDir) {
+            $preferred = Join-Path $pkgDir.FullName "tools\VSSDK\bin\VsixPublisher.exe"
+            if (Test-Path $preferred) {
+              $publisher = $preferred
+            } else {
+              $publisher = Get-ChildItem -Path $pkgDir.FullName -Recurse -Filter "VsixPublisher.exe" -ErrorAction SilentlyContinue |
+                Select-Object -First 1 -ExpandProperty FullName
+            }
+          }
 
           if (-not $publisher) {
             throw "VsixPublisher.exe could not be located in Microsoft.VSSDK.BuildTools."
